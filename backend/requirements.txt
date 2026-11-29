@@ -7,3 +7,4 @@ python-multipart==0.0.26
 opencv-python-headless==4.13.0.92
 numpy==2.4.4
 pwdlib[argon2]==0.4.2
+PyJWT==2.15.1

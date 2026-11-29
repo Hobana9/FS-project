@@ -1,13 +1,41 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import UTC
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password
+from app.core.config import settings
+from app.core.security import ACCESS_TOKEN_SECONDS, hash_password
 from app.crud import user as user_crud
 from app.db.session import get_db
 from app.models import User
-from app.schemas.auth import UserRead, UserRegister
+from app.schemas.auth import TokenRead, UserLogin, UserRead, UserRegister
+from app.services import auth as auth_service
 
 router = APIRouter(prefix='/api/auth', tags=['Авторизация'])
+REFRESH_COOKIE = 'refresh_token'
+REFRESH_COOKIE_PATH = '/api/auth'
+
+
+def require_auth_origin(request: Request) -> None:
+    origin = request.headers.get('origin')
+    trusted_origins = {*settings.cors_origins_list, str(request.base_url).rstrip('/')}
+
+    if origin not in trusted_origins:
+        raise HTTPException(status_code=403, detail='Источник запроса не разрешён')
+
+
+def token_response(response: Response, grant: auth_service.TokenGrant) -> TokenRead:
+    response.headers['Cache-Control'] = 'no-store'
+    response.set_cookie(
+        key=REFRESH_COOKIE,
+        value=grant.refresh_token,
+        expires=grant.expires_at.astimezone(UTC),
+        path=REFRESH_COOKIE_PATH,
+        httponly=True,
+        secure=settings.auth_cookie_secure,
+        samesite='strict',
+    )
+    return TokenRead(access_token=grant.access_token, expires_in=ACCESS_TOKEN_SECONDS)
 
 
 @router.post(
@@ -32,3 +60,59 @@ def register(data: UserRegister, db: Session = Depends(get_db)) -> User:
         )
 
     return user
+
+
+@router.post(
+    '/login',
+    dependencies=[Depends(require_auth_origin)],
+    summary='Войти в приложение',
+)
+def login(data: UserLogin, response: Response, db: Session = Depends(get_db)) -> TokenRead:
+    grant = auth_service.login(db, data.username, data.password.get_secret_value())
+    if grant is None:
+        raise HTTPException(status_code=401, detail='Неверный логин или пароль')
+
+    return token_response(response, grant)
+
+
+@router.post(
+    '/refresh',
+    dependencies=[Depends(require_auth_origin)],
+    summary='Обновить токены',
+)
+def refresh(
+    response: Response,
+    refresh_token: str | None = Cookie(default=None, alias=REFRESH_COOKIE),
+    db: Session = Depends(get_db),
+) -> TokenRead:
+    grant = auth_service.refresh(db, refresh_token) if refresh_token else None
+    if grant is None:
+        raise HTTPException(status_code=401, detail='Сессия недействительна. Войдите снова')
+
+    return token_response(response, grant)
+
+
+@router.post(
+    '/logout',
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    dependencies=[Depends(require_auth_origin)],
+    summary='Завершить текущую сессию',
+)
+def logout(
+    refresh_token: str | None = Cookie(default=None, alias=REFRESH_COOKIE),
+    db: Session = Depends(get_db),
+) -> Response:
+    if refresh_token:
+        auth_service.logout(db, refresh_token)
+
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    response.headers['Cache-Control'] = 'no-store'
+    response.delete_cookie(
+        key=REFRESH_COOKIE,
+        path=REFRESH_COOKIE_PATH,
+        httponly=True,
+        secure=settings.auth_cookie_secure,
+        samesite='strict',
+    )
+    return response

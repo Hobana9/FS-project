@@ -1,12 +1,18 @@
 from pathlib import Path
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Настройки приложения. Значения читаются из переменных окружения или из файла .env."""
+    """Настройки приложения из переменных окружения и локальных файлов."""
 
-    model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8', extra='ignore')
+    model_config = SettingsConfigDict(
+        env_file=('.env', '.env.auth'),
+        env_file_encoding='utf-8',
+        extra='ignore',
+        hide_input_in_errors=True,
+    )
 
     postgres_host: str = 'localhost'
     postgres_port: int = 5432
@@ -15,6 +21,9 @@ class Settings(BaseSettings):
     postgres_password: str = 'road_marking'
 
     cors_origins: str = 'http://localhost:5173'
+
+    jwt_secret: SecretStr = Field(min_length=32)
+    auth_cookie_secure: bool = True
 
     media_dir: str = 'media'
     max_upload_mb: int = 5

@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 
@@ -36,3 +36,16 @@ class UserRead(BaseModel):
     username: str
     display_name: str
     role: UserRole
+
+
+class UserLogin(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    username: Username
+    password: SecretStr = Field(min_length=1, max_length=128)
+
+
+class TokenRead(BaseModel):
+    access_token: str
+    token_type: Literal['bearer'] = 'bearer'
+    expires_in: int
