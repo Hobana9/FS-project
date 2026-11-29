@@ -1,12 +1,14 @@
 from fastapi import FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
-from app.api import defects, repair_tasks, uploads
+from app.api import auth, defects, repair_tasks, uploads
 from app.core.config import settings
 
 app = FastAPI(
@@ -23,6 +25,7 @@ app.add_middleware(
     allow_headers=['*'],
 )
 
+app.include_router(auth.router)
 app.include_router(uploads.router)
 app.include_router(defects.router)
 app.include_router(repair_tasks.router)
@@ -31,6 +34,21 @@ app.include_router(repair_tasks.router)
 # StaticFiles требует существующий путь уже при подключении.
 settings.media_root.mkdir(parents=True, exist_ok=True)
 app.mount('/media', StaticFiles(directory=settings.media_root), name='media')
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    if not request.url.path.startswith('/api/auth/'):
+        return await request_validation_exception_handler(request, exc)
+
+    # В ошибках авторизации не возвращаем введённые значения, включая пароль.
+    details = [
+        {'loc': error['loc'], 'msg': error['msg'], 'type': error['type']}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={'detail': details})
 
 
 @app.exception_handler(ValidationError)
