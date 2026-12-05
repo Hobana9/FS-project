@@ -4,11 +4,10 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
-from app.api import auth, defects, repair_tasks, uploads
+from app.api import auth, defects, media, repair_tasks, uploads
 from app.core.config import settings
 
 app = FastAPI(
@@ -29,11 +28,7 @@ app.include_router(auth.router)
 app.include_router(uploads.router)
 app.include_router(defects.router)
 app.include_router(repair_tasks.router)
-
-# Раздача загруженных фотографий. Каталог создаётся заранее:
-# StaticFiles требует существующий путь уже при подключении.
-settings.media_root.mkdir(parents=True, exist_ok=True)
-app.mount('/media', StaticFiles(directory=settings.media_root), name='media')
+app.include_router(media.router)
 
 
 @app.exception_handler(RequestValidationError)

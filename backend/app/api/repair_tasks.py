@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_task_or_404
+from app.api.deps import get_current_user, get_task_or_404, require_dispatcher
 from app.crud import defect as defect_crud
 from app.crud import repair_task as task_crud
 from app.db.session import get_db
@@ -9,7 +9,11 @@ from app.models import RepairTask
 from app.models.enums import TaskStatus
 from app.schemas.repair_task import RepairTaskCreate, RepairTaskRead, RepairTaskUpdate
 
-router = APIRouter(prefix='/api/tasks', tags=['Задания на ремонт'])
+router = APIRouter(
+    prefix='/api/tasks',
+    tags=['Задания на ремонт'],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get('', response_model=list[RepairTaskRead], summary='Список заданий')
@@ -27,6 +31,7 @@ def list_tasks(
     '',
     response_model=RepairTaskRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_dispatcher)],
     summary='Создать задание по дефекту',
 )
 def create_task(data: RepairTaskCreate, db: Session = Depends(get_db)) -> RepairTask:
@@ -51,7 +56,12 @@ def get_task(task: RepairTask = Depends(get_task_or_404)) -> RepairTask:
     return task
 
 
-@router.patch('/{task_id}', response_model=RepairTaskRead, summary='Изменить задание')
+@router.patch(
+    '/{task_id}',
+    response_model=RepairTaskRead,
+    dependencies=[Depends(require_dispatcher)],
+    summary='Изменить задание',
+)
 def update_task(
     data: RepairTaskUpdate,
     task: RepairTask = Depends(get_task_or_404),
@@ -63,6 +73,7 @@ def update_task(
 @router.delete(
     '/{task_id}',
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_dispatcher)],
     summary='Отменить задание',
 )
 def delete_task(

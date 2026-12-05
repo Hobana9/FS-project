@@ -6,7 +6,7 @@ from app.models.enums import UploadStatus
 
 
 class UploadBase(BaseModel):
-    """Поля, которые заполняет инспектор при загрузке снимка."""
+    """Данные снимка перед сохранением."""
 
     street: str = Field(min_length=1, max_length=200, description='Улица')
     section: str = Field(min_length=1, max_length=200, description='Участок или ориентир')
@@ -22,18 +22,20 @@ class UploadBase(BaseModel):
 
 
 class UploadCreate(UploadBase):
-    """Тело запроса на создание снимка."""
+    """Данные для создания записи о снимке."""
 
+    owner_id: int = Field(ge=1)
     photo_url: str = Field(min_length=1, max_length=500, description='Ссылка на фотографию')
 
 
 class UploadUpdate(BaseModel):
-    """Тело запроса на изменение. Передаются только те поля, которые нужно поменять."""
+    """Передаются только поля, которые нужно поменять."""
+
+    model_config = ConfigDict(extra='forbid')
 
     street: str | None = Field(default=None, min_length=1, max_length=200)
     section: str | None = Field(default=None, min_length=1, max_length=200)
     captured_at: date | None = None
-    uploaded_by: str | None = Field(default=None, min_length=1, max_length=200)
     status: UploadStatus | None = None
 
     @field_validator('captured_at')
@@ -54,6 +56,7 @@ class UploadRead(BaseModel):
     section: str
     captured_at: date
     uploaded_by: str
+    owner_id: int | None
     photo_url: str
     status: UploadStatus
     defect_count: int

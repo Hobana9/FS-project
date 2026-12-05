@@ -1,11 +1,70 @@
+from datetime import UTC, datetime
+
 from fastapi import Depends, HTTPException, Path, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt import InvalidTokenError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.security import decode_access_token
 from app.crud import defect as defect_crud
 from app.crud import repair_task as task_crud
 from app.crud import upload as upload_crud
 from app.db.session import get_db
-from app.models import Defect, RepairTask, Upload
+from app.models import AuthSession, Defect, RepairTask, Upload, User, UserRole
+
+
+bearer = HTTPBearer(scheme_name='AccessToken', bearerFormat='JWT', auto_error=False)
+
+
+def authentication_required() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail='Требуется действующий токен доступа',
+        headers={'WWW-Authenticate': 'Bearer'},
+    )
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
+) -> User:
+    if credentials is None:
+        raise authentication_required()
+
+    try:
+        user_id, session_id = decode_access_token(credentials.credentials)
+    except (InvalidTokenError, ValueError):
+        raise authentication_required() from None
+
+    user = db.scalar(
+        select(User)
+        .join(AuthSession, AuthSession.user_id == User.id)
+        .where(
+            User.id == user_id,
+            AuthSession.id == session_id,
+            AuthSession.revoked_at.is_(None),
+            AuthSession.expires_at > datetime.now(UTC),
+        )
+    )
+    if user is None:
+        raise authentication_required()
+
+    return user
+
+
+def require_inspector(user: User = Depends(get_current_user)) -> User:
+    if user.role != UserRole.inspector:
+        raise HTTPException(status_code=403, detail='Доступно только инспектору')
+
+    return user
+
+
+def require_dispatcher(user: User = Depends(get_current_user)) -> User:
+    if user.role != UserRole.dispatcher:
+        raise HTTPException(status_code=403, detail='Доступно только диспетчеру')
+
+    return user
 
 
 def get_upload_or_404(
@@ -18,6 +77,16 @@ def get_upload_or_404(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f'Снимок с id={upload_id} не найден',
         )
+    return upload
+
+
+def get_owned_upload(
+    user: User = Depends(require_inspector),
+    upload: Upload = Depends(get_upload_or_404),
+) -> Upload:
+    if upload.owner_id != user.id:
+        raise HTTPException(status_code=403, detail='Можно изменять только свои снимки')
+
     return upload
 
 

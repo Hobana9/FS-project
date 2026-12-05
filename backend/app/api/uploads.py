@@ -14,16 +14,25 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_upload_or_404
+from app.api.deps import (
+    get_current_user,
+    get_owned_upload,
+    get_upload_or_404,
+    require_inspector,
+)
 from app.crud import upload as upload_crud
 from app.db.session import get_db
-from app.models import Upload
+from app.models import Upload, User
 from app.models.enums import UploadStatus
 from app.schemas.upload import UploadCreate, UploadRead, UploadUpdate
 from app.services import storage
 from app.services.analysis import analyze_upload
 
-router = APIRouter(prefix='/api/uploads', tags=['Загрузки'])
+router = APIRouter(
+    prefix='/api/uploads',
+    tags=['Загрузки'],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get('', response_model=list[UploadRead], summary='Список снимков')
@@ -46,9 +55,9 @@ def create_upload(
     street: Annotated[str, Form(description='Улица')],
     section: Annotated[str, Form(description='Участок или ориентир')],
     captured_at: Annotated[date, Form(description='Дата съёмки')],
-    uploaded_by: Annotated[str, Form(description='Кто загрузил снимок')],
     photo: Annotated[UploadFile, File(description='Фотография участка, JPEG или PNG')],
     background_tasks: BackgroundTasks,
+    user: User = Depends(require_inspector),
     db: Session = Depends(get_db),
 ) -> Upload:
     photo_url = storage.save_photo(photo)
@@ -57,7 +66,8 @@ def create_upload(
             street=street,
             section=section,
             captured_at=captured_at,
-            uploaded_by=uploaded_by,
+            uploaded_by=user.display_name,
+            owner_id=user.id,
             photo_url=photo_url,
         )
     except Exception:
@@ -81,7 +91,7 @@ def create_upload(
 )
 def reanalyze_upload(
     background_tasks: BackgroundTasks,
-    upload: Upload = Depends(get_upload_or_404),
+    upload: Upload = Depends(get_owned_upload),
 ) -> dict[str, str]:
     background_tasks.add_task(analyze_upload, upload.id)
     return {'detail': f'Снимок {upload.id} поставлен в очередь на обработку'}
@@ -95,7 +105,7 @@ def get_upload(upload: Upload = Depends(get_upload_or_404)) -> Upload:
 @router.patch('/{upload_id}', response_model=UploadRead, summary='Изменить снимок')
 def update_upload(
     data: UploadUpdate,
-    upload: Upload = Depends(get_upload_or_404),
+    upload: Upload = Depends(get_owned_upload),
     db: Session = Depends(get_db),
 ) -> Upload:
     return upload_crud.update_upload(db, upload, data)
@@ -107,7 +117,7 @@ def update_upload(
     summary='Удалить снимок вместе с его дефектами',
 )
 def delete_upload(
-    upload: Upload = Depends(get_upload_or_404),
+    upload: Upload = Depends(get_owned_upload),
     db: Session = Depends(get_db),
 ) -> Response:
     photo_url = upload.photo_url

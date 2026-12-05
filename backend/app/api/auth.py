@@ -3,6 +3,7 @@ from datetime import UTC
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.security import ACCESS_TOKEN_SECONDS, hash_password
 from app.crud import user as user_crud
@@ -116,3 +117,9 @@ def logout(
         samesite='strict',
     )
     return response
+
+
+@router.get('/me', response_model=UserRead, summary='Текущий пользователь')
+def me(response: Response, user: User = Depends(get_current_user)) -> User:
+    response.headers['Cache-Control'] = 'no-store'
+    return user

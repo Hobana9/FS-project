@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, DateTime, Enum, String, func
+from sqlalchemy import Date, DateTime, Enum, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -21,6 +21,9 @@ class Upload(Base):
     section: Mapped[str] = mapped_column(String(200))
     captured_at: Mapped[date] = mapped_column(Date)
     uploaded_by: Mapped[str] = mapped_column(String(200))
+    owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey('users.id', ondelete='SET NULL'), index=True
+    )
     photo_url: Mapped[str] = mapped_column(String(500))
     status: Mapped[UploadStatus] = mapped_column(
         Enum(UploadStatus, name='upload_status'),

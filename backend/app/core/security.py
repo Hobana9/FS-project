@@ -44,6 +44,27 @@ def create_access_token(user_id: int, session_id: UUID) -> str:
     )
 
 
+def decode_access_token(token: str) -> tuple[int, UUID]:
+    payload = jwt.decode(
+        token,
+        settings.jwt_secret.get_secret_value(),
+        algorithms=[JWT_ALGORITHM],
+        audience=JWT_AUDIENCE,
+        issuer=JWT_ISSUER,
+        options={'require': ['sub', 'sid', 'jti', 'iss', 'aud', 'iat', 'exp']},
+    )
+    subject = payload['sub']
+    session_id = payload['sid']
+    if not isinstance(subject, str) or not isinstance(session_id, str):
+        raise jwt.InvalidTokenError('Некорректный идентификатор')
+
+    user_id = int(subject)
+    if not 1 <= user_id <= 2_147_483_647:
+        raise jwt.InvalidTokenError('Некорректный идентификатор пользователя')
+
+    return user_id, UUID(session_id)
+
+
 def create_refresh_token() -> str:
     return token_urlsafe(32)
 
