@@ -1,6 +1,7 @@
 import { NavLink as RouterNavLink, Outlet, useLocation } from 'react-router-dom';
-import { AppShell, Burger, Group, NavLink, Title } from '@mantine/core';
+import { AppShell, Box, Burger, Group, NavLink, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
+import { roleLabels, useSession } from '../entities/session/index.ts';
 
 const navItems = [
   { to: '/uploads', label: 'Загрузки' },
@@ -12,6 +13,7 @@ const navItems = [
 function AppLayout() {
   const [menuOpened, { toggle: toggleMenu, close: closeMenu }] = useDisclosure(false);
   const { pathname } = useLocation();
+  const { session } = useSession();
 
   return (
     <AppShell
@@ -27,6 +29,15 @@ function AppLayout() {
       </AppShell.Header>
 
       <AppShell.Navbar p="xs">
+        {session ? (
+          <Box p="xs" mb="xs">
+            <Text fw={600} truncate>{session.user.display_name}</Text>
+            <Text size="sm" c="dimmed">{roleLabels[session.user.role]}</Text>
+          </Box>
+        ) : (
+          <NavLink component={RouterNavLink} to="/login" label="Войти" onClick={closeMenu} />
+        )}
+
         {navItems.map((item) => (
           <NavLink
             key={item.to}
