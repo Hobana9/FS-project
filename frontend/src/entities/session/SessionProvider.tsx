@@ -1,6 +1,8 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AuthApiError, getCurrentUser, requestLogin, requestLogout, requestRefresh } from './api.ts';
+import { ApiError } from '../../shared/api/index.ts';
+import { getCurrentUser, requestLogin, requestLogout, requestRefresh } from './api.ts';
+import { createAuthorizedApi } from './authorized-api.ts';
 import type { AuthSession, LoginInput } from './model.ts';
 
 type StartupState =
@@ -22,6 +24,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [startup, setStartup] = useState<StartupState>({ status: 'checking' });
   const [attempt, setAttempt] = useState(0);
+  const activeClient = useRef<ReturnType<typeof createAuthorizedApi> | null>(null);
+
+  const openSession = useCallback(async (accessToken: string, isActive: () => boolean = () => true) => {
+    const client = createAuthorizedApi(accessToken, () => {
+      if (activeClient.current === client) {
+        activeClient.current = null;
+        setSession(null);
+      }
+    });
+
+    try {
+      const user = await getCurrentUser(client.api);
+      if (!isActive()) {
+        client.close();
+        return;
+      }
+
+      activeClient.current?.close();
+      activeClient.current = client;
+      setSession({ api: client.api, user });
+    } catch (error) {
+      client.close();
+      throw error;
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -31,16 +58,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const { access_token: accessToken } = await requestRefresh();
         if (!active) return;
 
-        const user = await getCurrentUser(accessToken);
-        if (!active) return;
-
-        setSession({ accessToken, user });
-        setStartup({ status: 'ready' });
+        await openSession(accessToken, () => active);
+        if (active) setStartup({ status: 'ready' });
       } catch (error) {
         if (!active) return;
 
-        if (error instanceof AuthApiError && error.status === 401) {
-          setSession(null);
+        if (error instanceof ApiError && error.status === 401) {
           setStartup({ status: 'ready' });
           return;
         }
@@ -56,7 +79,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, openSession]);
 
   function retrySession() {
     setStartup({ status: 'checking' });
@@ -65,13 +88,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   async function signIn(input: LoginInput) {
     const { access_token: accessToken } = await requestLogin(input);
-    const user = await getCurrentUser(accessToken);
-    setSession({ accessToken, user });
+    await openSession(accessToken);
   }
 
   async function signOut() {
+    const client = activeClient.current;
     await requestLogout();
-    setSession(null);
+
+    if (activeClient.current === client) {
+      client?.close();
+      activeClient.current = null;
+      setSession(null);
+    }
   }
 
   return (

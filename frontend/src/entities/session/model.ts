@@ -1,3 +1,5 @@
+import type { ApiClient } from '../../shared/api/index.ts';
+
 export type UserRole = 'inspector' | 'dispatcher';
 
 export type UserProfile = {
@@ -17,7 +19,7 @@ export type RegisterInput = LoginInput & {
 };
 
 export type AuthSession = {
-  accessToken: string;
+  api: ApiClient;
   user: UserProfile;
 };
 
