@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { Alert, Button, Card, Group, Loader, Stack, Text } from '@mantine/core';
-import type { LoadStatus } from '../lib/index.ts';
 import classes from './DataState.module.css';
 
 type DataStateProps = {
-  status: LoadStatus;
+  status: 'loading' | 'error' | 'ready';
+  errorMessage?: string;
   isEmpty: boolean;
   emptyMessage: string;
   emptyAction?: ReactNode;
@@ -14,6 +14,7 @@ type DataStateProps = {
 
 function DataState({
   status,
+  errorMessage = 'Не удалось загрузить данные. Попробуйте ещё раз.',
   isEmpty,
   emptyMessage,
   emptyAction,
@@ -44,9 +45,7 @@ function DataState({
         className={classes.appear}
       >
         <Stack gap="sm">
-          <Text size="sm">
-            Не удалось загрузить данные. Попробуйте ещё раз.
-          </Text>
+          <Text size="sm">{errorMessage}</Text>
           <Group>
             <Button color="red" variant="light" onClick={onRetry}>
               Повторить

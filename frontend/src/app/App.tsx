@@ -1,8 +1,6 @@
 import { Alert, Button, Center, Container, Loader, Stack, Text } from '@mantine/core';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
-import { RepairTasksProvider } from '../entities/repair-task/index.ts';
 import { useSession } from '../entities/session/index.ts';
-import { UploadsProvider } from '../entities/upload/index.ts';
 import AuthPage from '../pages/AuthPage.tsx';
 import UploadsPage from '../pages/UploadsPage.tsx';
 import NewUploadPage from '../pages/NewUploadPage.tsx';
@@ -17,13 +15,7 @@ function RequireSession() {
     return <Navigate to="/login" replace />;
   }
 
-  return (
-    <UploadsProvider>
-      <RepairTasksProvider>
-        <Outlet />
-      </RepairTasksProvider>
-    </UploadsProvider>
-  );
+  return <Outlet />;
 }
 
 function App() {

@@ -1,46 +1,30 @@
-import { Button, Group, Image, Stack, Table, Text, Title } from '@mantine/core';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Stack, Table, Text, Title } from '@mantine/core';
+import { useSession } from '../entities/session/index.ts';
+import { UploadPhoto, uploadStatusMeta } from '../entities/upload/index.ts';
+import type { UploadRead } from '../entities/upload/index.ts';
+import { useApiList } from '../shared/api/index.ts';
+import { formatDate } from '../shared/lib/index.ts';
 import { DataState, MetaBadge } from '../shared/ui/index.ts';
-import { formatDate, useDemoList } from '../shared/lib/index.ts';
-import { uploadStatusMeta, useUploads } from '../entities/upload/index.ts';
+import { ListPager } from '../shared/ui/ListPager.tsx';
 
 function UploadsPage() {
-  const { uploads } = useUploads();
-  const { data, status, retry } = useDemoList(uploads);
-
-  const rows = data.map((upload) => (
-    <Table.Tr key={upload.id}>
-      <Table.Td>
-        <Image src={upload.photoUrl} alt="" w={96} h={60} fit="cover" radius="sm" />
-      </Table.Td>
-      <Table.Td>
-        <Text fw={500}>{upload.street}</Text>
-        <Text size="sm" c="dimmed">
-          {upload.section}
-        </Text>
-      </Table.Td>
-      <Table.Td>{formatDate(upload.capturedAt)}</Table.Td>
-      <Table.Td>{upload.uploadedBy}</Table.Td>
-      <Table.Td>
-        <MetaBadge meta={uploadStatusMeta[upload.status]} />
-      </Table.Td>
-      <Table.Td>{upload.status === 'processed' ? upload.defectCount : '—'}</Table.Td>
-    </Table.Tr>
-  ));
+  const { session } = useSession();
+  const [page, setPage] = useState(0);
+  const api = session?.api;
+  const { data, status, hasNext, errorMessage, retry } = useApiList<UploadRead>(
+    api, '/api/uploads', page,
+  );
 
   return (
     <Stack gap="md">
-      <Group justify="space-between">
-        <Title order={2}>Загрузки</Title>
-        <Button component={Link} to="/uploads/new">
-          Загрузить снимок
-        </Button>
-      </Group>
+      <Title order={2}>Загрузки</Title>
 
       <DataState
         status={status}
+        errorMessage={errorMessage}
         isEmpty={data.length === 0}
-        emptyMessage="Снимков пока нет. Добавьте фотографию участка."
+        emptyMessage={page > 0 ? 'На этой странице нет снимков.' : 'Снимков пока нет.'}
         onRetry={retry}
       >
         <Table.ScrollContainer minWidth={760}>
@@ -55,10 +39,35 @@ function UploadsPage() {
                 <Table.Th>Дефектов</Table.Th>
               </Table.Tr>
             </Table.Thead>
-            <Table.Tbody>{rows}</Table.Tbody>
+            <Table.Tbody>
+              {data.map((upload) => (
+                <Table.Tr key={upload.id}>
+                  <Table.Td>
+                    <UploadPhoto
+                      key={upload.photo_url}
+                      api={api}
+                      photoUrl={upload.photo_url}
+                      alt={`Снимок участка ${upload.street}`}
+                    />
+                  </Table.Td>
+                  <Table.Td>
+                    <Text fw={500}>{upload.street}</Text>
+                    <Text size="sm" c="dimmed">{upload.section}</Text>
+                  </Table.Td>
+                  <Table.Td>{formatDate(upload.captured_at)}</Table.Td>
+                  <Table.Td>{upload.uploaded_by}</Table.Td>
+                  <Table.Td><MetaBadge meta={uploadStatusMeta[upload.status]} /></Table.Td>
+                  <Table.Td>{upload.status === 'processed' ? upload.defect_count : '—'}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
       </DataState>
+
+      {status !== 'loading' && (
+        <ListPager page={page} hasNext={hasNext} onPageChange={setPage} />
+      )}
     </Stack>
   );
 }

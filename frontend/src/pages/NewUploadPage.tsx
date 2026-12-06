@@ -1,19 +1,14 @@
-import { Card, Stack, Text, Title } from '@mantine/core';
-import { UploadPhotoForm } from '../features/upload-photo/index.ts';
+import { Button, Stack, Text, Title } from '@mantine/core';
+import { Link } from 'react-router-dom';
 
 function NewUploadPage() {
   return (
-    <Stack gap="md">
+    <Stack gap="md" align="flex-start">
       <Title order={2}>Новая загрузка</Title>
-
-      <Text size="sm" c="dimmed" maw={560}>
-        Демонстрационный режим: снимки сохраняются до перезагрузки страницы.
-        Автоматический анализ пока не запускается.
-      </Text>
-
-      <Card withBorder padding="lg" maw={560}>
-        <UploadPhotoForm />
-      </Card>
+      <Text c="dimmed">Добавление снимков временно недоступно.</Text>
+      <Button component={Link} to="/uploads" variant="default">
+        К списку загрузок
+      </Button>
     </Stack>
   );
 }

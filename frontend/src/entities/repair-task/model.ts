@@ -1,3 +1,4 @@
+import type { DefectRead } from '../defect/index.ts';
 import type { Meta } from '../../shared/lib/index.ts';
 
 const taskStatuses = ['new', 'in_progress', 'done'] as const;
@@ -12,6 +13,17 @@ export type RepairTask = {
   dueDate: string;
   status: TaskStatus;
   comment?: string;
+};
+
+export type RepairTaskRead = {
+  id: number;
+  defect_id: number;
+  crew: string;
+  due_date: string;
+  status: TaskStatus;
+  comment: string | null;
+  created_at: string;
+  defect: DefectRead;
 };
 
 export const taskStatusMeta: Record<TaskStatus, Meta> = {

@@ -14,6 +14,18 @@ export type Defect = {
   lengthM: number;
 };
 
+export type DefectRead = {
+  id: number;
+  upload_id: number;
+  type: DefectType;
+  severity: DefectSeverity;
+  wear_percent: number;
+  length_m: number;
+  address: string;
+  task_id: number | null;
+  task_crew: string | null;
+};
+
 export const defectTypeMeta: Record<DefectType, Meta> = {
   faded_line: { label: 'Стёртая линия', color: 'orange' },
   gap: { label: 'Пробел в разметке', color: 'grape' },
