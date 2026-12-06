@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { NavLink as RouterNavLink, Outlet, useLocation } from 'react-router-dom';
-import { AppShell, Box, Burger, Group, NavLink, Text, Title } from '@mantine/core';
+import { Alert, AppShell, Box, Burger, Button, Group, NavLink, Stack, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { roleLabels, useSession } from '../entities/session/index.ts';
 
@@ -13,7 +14,23 @@ const navItems = [
 function AppLayout() {
   const [menuOpened, { toggle: toggleMenu, close: closeMenu }] = useDisclosure(false);
   const { pathname } = useLocation();
-  const { session } = useSession();
+  const { session, signOut } = useSession();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+
+  async function handleSignOut() {
+    if (signingOut) return;
+
+    setSignOutError('');
+    setSigningOut(true);
+    try {
+      await signOut();
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Не удалось выйти из аккаунта.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <AppShell
@@ -23,19 +40,33 @@ function AppLayout() {
     >
       <AppShell.Header>
         <Group h="100%" px="md" gap="sm">
-          <Burger opened={menuOpened} onClick={toggleMenu} hiddenFrom="sm" size="sm" />
+          <Burger
+            opened={menuOpened}
+            onClick={toggleMenu}
+            hiddenFrom="sm"
+            size="sm"
+            aria-label={menuOpened ? 'Закрыть меню' : 'Открыть меню'}
+          />
           <Title order={4}>Контроль дорожной разметки</Title>
         </Group>
       </AppShell.Header>
 
       <AppShell.Navbar p="xs">
-        {session ? (
-          <Box p="xs" mb="xs">
-            <Text fw={600} truncate>{session.user.display_name}</Text>
-            <Text size="sm" c="dimmed">{roleLabels[session.user.role]}</Text>
-          </Box>
-        ) : (
-          <NavLink component={RouterNavLink} to="/login" label="Войти" onClick={closeMenu} />
+        {session && (
+          <Stack gap="xs" mb="xs">
+            <Box px="xs">
+              <Text fw={600} truncate>{session.user.display_name}</Text>
+              <Text size="sm" c="dimmed">{roleLabels[session.user.role]}</Text>
+            </Box>
+            <Button variant="default" onClick={() => void handleSignOut()} loading={signingOut}>
+              Выйти
+            </Button>
+            {signOutError && (
+              <Alert color="red" title="Не удалось выйти" role="alert">
+                {signOutError}
+              </Alert>
+            )}
+          </Stack>
         )}
 
         {navItems.map((item) => (
