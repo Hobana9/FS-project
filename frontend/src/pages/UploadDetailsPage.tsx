@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useSession } from '../entities/session/index.ts';
 import { UploadPhoto, uploadStatusMeta } from '../entities/upload/index.ts';
 import type { UploadRead } from '../entities/upload/index.ts';
+import { UploadActions } from '../features/upload-photo/index.ts';
 import type { ApiClient } from '../shared/api/index.ts';
 import { formatDate } from '../shared/lib/index.ts';
 import { DataState, MetaBadge } from '../shared/ui/index.ts';
@@ -12,7 +13,13 @@ import NotFoundPage from './NotFoundPage.tsx';
 const STATUS_CHECK_INTERVAL_MS = 2_000;
 const MAX_STATUS_CHECKS = 30;
 
-function UploadDetails({ api, uploadId }: { api: ApiClient; uploadId: string }) {
+type UploadDetailsProps = {
+  api: ApiClient;
+  uploadId: string;
+  inspectorId: number | null;
+};
+
+function UploadDetails({ api, uploadId, inspectorId }: UploadDetailsProps) {
   const [upload, setUpload] = useState<UploadRead | null>(null);
   const [checkMessage, setCheckMessage] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -58,6 +65,11 @@ function UploadDetails({ api, uploadId }: { api: ApiClient; uploadId: string }) 
     setAttempt((current) => current + 1);
   }
 
+  function handleAnalysisQueued() {
+    setUpload((current) => current && { ...current, status: 'processing' });
+    retry();
+  }
+
   if (!upload) {
     return (
       <DataState
@@ -91,6 +103,14 @@ function UploadDetails({ api, uploadId }: { api: ApiClient; uploadId: string }) 
             <Text size="sm">Найдено дефектов: {upload.defect_count}</Text>
           )}
         </Group>
+        {upload.owner_id !== null && upload.owner_id === inspectorId && (
+          <UploadActions
+            api={api}
+            upload={upload}
+            onUpdated={setUpload}
+            onAnalysisQueued={handleAnalysisQueued}
+          />
+        )}
         {checkMessage && (
           <Alert color="yellow" title="Проверка статуса" role="alert">
             <Stack gap="xs" align="flex-start">
@@ -123,7 +143,12 @@ function UploadDetailsPage() {
           К загрузкам
         </Button>
       </Group>
-      <UploadDetails key={uploadId} api={session.api} uploadId={uploadId} />
+      <UploadDetails
+        key={uploadId}
+        api={session.api}
+        uploadId={uploadId}
+        inspectorId={session.user.role === 'inspector' ? session.user.id : null}
+      />
     </Stack>
   );
 }

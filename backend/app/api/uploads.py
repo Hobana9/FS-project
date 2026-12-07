@@ -7,11 +7,13 @@ from fastapi import (
     Depends,
     File,
     Form,
+    HTTPException,
     Query,
     Response,
     UploadFile,
     status,
 )
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -92,9 +94,23 @@ def create_upload(
 def reanalyze_upload(
     background_tasks: BackgroundTasks,
     upload: Upload = Depends(get_owned_upload),
+    db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    background_tasks.add_task(analyze_upload, upload.id)
-    return {'detail': f'Снимок {upload.id} поставлен в очередь на обработку'}
+    queued_id = db.scalar(
+        update(Upload)
+        .where(Upload.id == upload.id, Upload.status != UploadStatus.processing)
+        .values(status=UploadStatus.processing)
+        .returning(Upload.id)
+    )
+    if queued_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail='Снимок уже обрабатывается или был удалён.',
+        )
+
+    db.commit()
+    background_tasks.add_task(analyze_upload, queued_id)
+    return {'detail': f'Снимок {queued_id} поставлен в очередь на обработку'}
 
 
 @router.get('/{upload_id}', response_model=UploadRead, summary='Снимок по идентификатору')

@@ -6,13 +6,15 @@ const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png'];
 
 export const PHOTO_ACCEPT = ALLOWED_PHOTO_TYPES.join(',');
 
-export type UploadFormValues = {
-  photo: File | null;
+export type UploadMetadata = {
   street: string;
   section: string;
   capturedAt: string;
 };
 
+export type UploadMetadataErrors = Partial<Record<keyof UploadMetadata, string>>;
+
+export type UploadFormValues = UploadMetadata & { photo: File | null };
 export type UploadFormErrors = Partial<Record<keyof UploadFormValues, string>>;
 
 export function createEmptyUploadForm(): UploadFormValues {
@@ -66,11 +68,10 @@ function validateRequiredText(value: string, message: string): string | undefine
   return undefined;
 }
 
-export function validateUploadForm(values: UploadFormValues): UploadFormErrors {
-  const errors: UploadFormErrors = {};
+export function validateUploadMetadata(values: UploadMetadata): UploadMetadataErrors {
+  const errors: UploadMetadataErrors = {};
 
   const fieldErrors = {
-    photo: validatePhoto(values.photo),
     street: validateRequiredText(values.street, 'Укажите улицу'),
     section: validateRequiredText(values.section, 'Укажите участок'),
   };
@@ -89,5 +90,12 @@ export function validateUploadForm(values: UploadFormValues): UploadFormErrors {
     errors.capturedAt = 'Дата съёмки не может быть в будущем';
   }
 
+  return errors;
+}
+
+export function validateUploadForm(values: UploadFormValues): UploadFormErrors {
+  const errors: UploadFormErrors = validateUploadMetadata(values);
+  const photoError = validatePhoto(values.photo);
+  if (photoError) errors.photo = photoError;
   return errors;
 }
