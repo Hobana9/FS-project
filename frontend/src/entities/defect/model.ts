@@ -4,16 +4,6 @@ export type DefectType = 'faded_line' | 'gap';
 
 export type DefectSeverity = 'low' | 'medium' | 'high';
 
-/** Дефект разметки, найденный на снимке */
-export type Defect = {
-  id: string;
-  uploadId: string;
-  type: DefectType;
-  severity: DefectSeverity;
-  wearPercent: number;
-  lengthM: number;
-};
-
 export type DefectRead = {
   id: number;
   upload_id: number;

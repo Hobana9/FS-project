@@ -2,18 +2,6 @@ import type { Meta } from '../../shared/lib/index.ts';
 
 export type UploadStatus = 'processing' | 'processed' | 'failed';
 
-/** Загруженный снимок участка улицы */
-export type Upload = {
-  id: string;
-  street: string;
-  section: string;
-  capturedAt: string;
-  uploadedBy: string;
-  status: UploadStatus;
-  photoUrl: string;
-  defectCount: number;
-};
-
 /** Снимок в ответе API */
 export type UploadRead = {
   id: number;

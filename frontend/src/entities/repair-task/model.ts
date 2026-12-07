@@ -5,16 +5,6 @@ const taskStatuses = ['new', 'in_progress', 'done'] as const;
 
 export type TaskStatus = (typeof taskStatuses)[number];
 
-/** Задание на восстановление разметки по конкретному дефекту */
-export type RepairTask = {
-  id: string;
-  defectId: string;
-  crew: string;
-  dueDate: string;
-  status: TaskStatus;
-  comment?: string;
-};
-
 export type RepairTaskRead = {
   id: number;
   defect_id: number;
