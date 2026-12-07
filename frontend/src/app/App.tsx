@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { useSession } from '../entities/session/index.ts';
 import AuthPage from '../pages/AuthPage.tsx';
 import UploadsPage from '../pages/UploadsPage.tsx';
+import UploadDetailsPage from '../pages/UploadDetailsPage.tsx';
 import NewUploadPage from '../pages/NewUploadPage.tsx';
 import DefectsPage from '../pages/DefectsPage.tsx';
 import TasksPage from '../pages/TasksPage.tsx';
@@ -55,6 +56,7 @@ function App() {
           <Route index element={<Navigate to="/uploads" replace />} />
           <Route path="uploads" element={<UploadsPage />} />
           <Route path="uploads/new" element={<NewUploadPage />} />
+          <Route path="uploads/:uploadId" element={<UploadDetailsPage />} />
           <Route path="defects" element={<DefectsPage />} />
           <Route path="tasks" element={<TasksPage />} />
           <Route path="*" element={<NotFoundPage />} />

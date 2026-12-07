@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   Alert,
@@ -10,8 +10,9 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { Link } from 'react-router-dom';
-import { useUploads } from '../../entities/upload/index.ts';
+import { Link, useNavigate } from 'react-router-dom';
+import type { UploadRead } from '../../entities/upload/index.ts';
+import type { ApiClient } from '../../shared/api/index.ts';
 import {
   createEmptyUploadForm,
   getLocalDate,
@@ -22,14 +23,16 @@ import {
 import type { UploadFormErrors, UploadFormValues } from './model.ts';
 import { usePhotoPreview } from './usePhotoPreview.ts';
 
-function UploadPhotoForm() {
-  const { addUpload } = useUploads();
+function UploadPhotoForm({ api }: { api: ApiClient }) {
+  const navigate = useNavigate();
   const [values, setValues] = useState<UploadFormValues>(createEmptyUploadForm);
   const [errors, setErrors] = useState<UploadFormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [savedStreet, setSavedStreet] = useState<string | null>(null);
-  const submitLocked = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const pendingRequest = useRef<AbortController | null>(null);
   const { photoUrl, error: photoError, isLoading } = usePhotoPreview(values.photo);
+
+  useEffect(() => () => pendingRequest.current?.abort(), []);
 
   function updateField<K extends keyof UploadFormValues>(
     field: K,
@@ -40,81 +43,51 @@ function UploadPhotoForm() {
     setSubmitError(null);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    if (submitLocked.current || isLoading) {
-      return;
-    }
+    if (pendingRequest.current || isLoading) return;
 
     const nextErrors = validateUploadForm(values);
-
-    if (photoError) {
-      nextErrors.photo = photoError;
-    }
+    if (photoError) nextErrors.photo = photoError;
 
     setErrors(nextErrors);
     setSubmitError(null);
+    if (Object.keys(nextErrors).length > 0 || !values.photo) return;
 
-    if (Object.keys(nextErrors).length > 0) {
-      return;
-    }
+    const body = new FormData();
+    body.set('street', values.street.trim());
+    body.set('section', values.section.trim());
+    body.set('captured_at', values.capturedAt);
+    body.set('photo', values.photo);
 
-    if (!photoUrl) {
-      setErrors({ photo: 'Выберите фотографию повторно' });
-      return;
-    }
-
-    submitLocked.current = true;
+    const controller = new AbortController();
+    pendingRequest.current = controller;
+    setIsSubmitting(true);
 
     try {
-      addUpload({
-        street: values.street.trim(),
-        section: values.section.trim(),
-        capturedAt: values.capturedAt,
-        uploadedBy: values.uploadedBy.trim(),
-        photoUrl,
+      const upload = await api.json<UploadRead>('/api/uploads', {
+        method: 'POST',
+        body,
+        signal: controller.signal,
       });
-
-      setSavedStreet(values.street.trim());
-    } catch {
-      submitLocked.current = false;
-      setSubmitError('Не удалось добавить снимок. Попробуйте ещё раз.');
+      if (!controller.signal.aborted) {
+        void navigate('/uploads/' + upload.id, { replace: true });
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setSubmitError(error instanceof Error ? error.message : 'Не удалось загрузить снимок.');
+      }
+    } finally {
+      pendingRequest.current = null;
+      if (!controller.signal.aborted) setIsSubmitting(false);
     }
-  }
-
-  function resetForm() {
-    setValues(createEmptyUploadForm());
-    setErrors({});
-    setSubmitError(null);
-    setSavedStreet(null);
-    submitLocked.current = false;
-  }
-
-  if (savedStreet !== null) {
-    return (
-      <Stack gap="md">
-        <Alert color="teal" title="Снимок добавлен" role="status">
-          Снимок участка «{savedStreet}» появился в списке загрузок.
-        </Alert>
-
-        <Group justify="flex-end">
-          <Button variant="default" onClick={resetForm}>
-            Загрузить ещё
-          </Button>
-          <Button component={Link} to="/uploads">
-            К загрузкам
-          </Button>
-        </Group>
-      </Stack>
-    );
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate>
       <Stack gap="md">
         {submitError && (
-          <Alert color="red" title="Ошибка сохранения" role="alert">
+          <Alert color="red" title="Не удалось загрузить снимок" role="alert">
             {submitError}
           </Alert>
         )}
@@ -127,6 +100,7 @@ function UploadPhotoForm() {
           value={values.photo}
           onChange={(photo) => updateField('photo', photo)}
           error={photoError ?? errors.photo}
+          disabled={isSubmitting}
           clearable
           clearButtonProps={{ 'aria-label': 'Убрать фотографию' }}
           required
@@ -154,6 +128,7 @@ function UploadPhotoForm() {
           value={values.street}
           onChange={(event) => updateField('street', event.currentTarget.value)}
           error={errors.street}
+          disabled={isSubmitting}
           required
         />
 
@@ -163,6 +138,7 @@ function UploadPhotoForm() {
           value={values.section}
           onChange={(event) => updateField('section', event.currentTarget.value)}
           error={errors.section}
+          disabled={isSubmitting}
           required
         />
 
@@ -173,24 +149,16 @@ function UploadPhotoForm() {
           value={values.capturedAt}
           onChange={(event) => updateField('capturedAt', event.currentTarget.value)}
           error={errors.capturedAt}
-          required
-        />
-
-        <TextInput
-          label="Инспектор"
-          placeholder="Соколов А. В."
-          value={values.uploadedBy}
-          onChange={(event) => updateField('uploadedBy', event.currentTarget.value)}
-          error={errors.uploadedBy}
+          disabled={isSubmitting}
           required
         />
 
         <Group justify="flex-end" mt="xs">
           <Button component={Link} to="/uploads" variant="default">
-            Отмена
+            К загрузкам
           </Button>
-          <Button type="submit" loading={isLoading}>
-            Добавить снимок
+          <Button type="submit" loading={isSubmitting} disabled={isLoading}>
+            Загрузить снимок
           </Button>
         </Group>
       </Stack>

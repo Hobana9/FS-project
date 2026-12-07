@@ -42,7 +42,15 @@ def _load_gray(image_path: Path) -> np.ndarray:
     if not image_path.is_file():
         raise AnalyzerError(f'Файл снимка не найден: {image_path}')
 
-    image = cv2.imread(str(image_path), cv2.IMREAD_GRAYSCALE)
+    try:
+        data = image_path.read_bytes()
+    except OSError as exc:
+        raise AnalyzerError(f'Не удалось прочитать файл: {image_path.name}') from exc
+
+    if not data:
+        raise AnalyzerError(f'Файл снимка пуст: {image_path.name}')
+
+    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
     if image is None:
         raise AnalyzerError(f'Не удалось прочитать изображение: {image_path.name}')
 
@@ -95,7 +103,6 @@ class OpenCvAnalyzer:
         image = _load_gray(image_path)
         height, width = image.shape
         mask = _marking_mask(image)
-
         lines = []
         for y0, y1 in _line_bands(mask):
             band_mask = mask[y0:y1, :]
@@ -148,7 +155,6 @@ class OpenCvAnalyzer:
         wear_percent = int(round(float(np.mean([100 * (1 - v / reference) for _, v in faded]))))
         wear_percent = max(1, min(100, wear_percent))
         length_px = sum(b - a for (a, b), _ in faded)
-
         return [
             DetectedDefect(
                 type=DefectType.faded_line,
@@ -161,7 +167,6 @@ class OpenCvAnalyzer:
     def _gap_defects(self, segments: list[tuple[int, int]], width: int) -> list[DetectedDefect]:
         if len(segments) < 2:
             return []
-
         gaps = [(segments[i][1], segments[i + 1][0]) for i in range(len(segments) - 1)]
         lengths = [b - a for a, b in gaps]
         typical = float(np.median(lengths))

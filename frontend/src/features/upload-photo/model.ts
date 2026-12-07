@@ -11,7 +11,6 @@ export type UploadFormValues = {
   street: string;
   section: string;
   capturedAt: string;
-  uploadedBy: string;
 };
 
 export type UploadFormErrors = Partial<Record<keyof UploadFormValues, string>>;
@@ -22,7 +21,6 @@ export function createEmptyUploadForm(): UploadFormValues {
     street: '',
     section: '',
     capturedAt: '',
-    uploadedBy: '',
   };
 }
 
@@ -75,7 +73,6 @@ export function validateUploadForm(values: UploadFormValues): UploadFormErrors {
     photo: validatePhoto(values.photo),
     street: validateRequiredText(values.street, 'Укажите улицу'),
     section: validateRequiredText(values.section, 'Укажите участок'),
-    uploadedBy: validateRequiredText(values.uploadedBy, 'Укажите инспектора'),
   };
 
   for (const [field, message] of Object.entries(fieldErrors)) {

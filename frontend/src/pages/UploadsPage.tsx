@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Stack, Table, Text, Title } from '@mantine/core';
+import { Anchor, Button, Group, Stack, Table, Text, Title } from '@mantine/core';
+import { Link } from 'react-router-dom';
 import { useSession } from '../entities/session/index.ts';
 import { UploadPhoto, uploadStatusMeta } from '../entities/upload/index.ts';
 import type { UploadRead } from '../entities/upload/index.ts';
@@ -18,7 +19,14 @@ function UploadsPage() {
 
   return (
     <Stack gap="md">
-      <Title order={2}>Загрузки</Title>
+      <Group justify="space-between">
+        <Title order={2}>Загрузки</Title>
+        {session?.user.role === 'inspector' && (
+          <Button component={Link} to="/uploads/new">
+            Загрузить снимок
+          </Button>
+        )}
+      </Group>
 
       <DataState
         status={status}
@@ -51,7 +59,9 @@ function UploadsPage() {
                     />
                   </Table.Td>
                   <Table.Td>
-                    <Text fw={500}>{upload.street}</Text>
+                    <Anchor component={Link} to={`/uploads/${upload.id}`} fw={500}>
+                      {upload.street}
+                    </Anchor>
                     <Text size="sm" c="dimmed">{upload.section}</Text>
                   </Table.Td>
                   <Table.Td>{formatDate(upload.captured_at)}</Table.Td>

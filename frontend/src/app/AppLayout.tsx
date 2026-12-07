@@ -6,7 +6,7 @@ import { roleLabels, useSession } from '../entities/session/index.ts';
 
 const navItems = [
   { to: '/uploads', label: 'Загрузки' },
-  { to: '/uploads/new', label: 'Новая загрузка' },
+  { to: '/uploads/new', label: 'Новая загрузка', inspectorOnly: true },
   { to: '/defects', label: 'Дефекты' },
   { to: '/tasks', label: 'Задания' },
 ];
@@ -15,6 +15,7 @@ function AppLayout() {
   const [menuOpened, { toggle: toggleMenu, close: closeMenu }] = useDisclosure(false);
   const { pathname } = useLocation();
   const { session, signOut } = useSession();
+  const visibleNavItems = navItems.filter((item) => !item.inspectorOnly || session?.user.role === 'inspector');
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
 
@@ -69,13 +70,13 @@ function AppLayout() {
           </Stack>
         )}
 
-        {navItems.map((item) => (
+        {visibleNavItems.map((item) => (
           <NavLink
             key={item.to}
             component={RouterNavLink}
             to={item.to}
             label={item.label}
-            active={pathname === item.to}
+            active={pathname === item.to || (item.to === '/uploads' && /^\/uploads\/\d+$/.test(pathname))}
             onClick={closeMenu}
           />
         ))}
