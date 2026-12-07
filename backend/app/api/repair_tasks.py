@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_task_or_404, require_dispatcher
@@ -35,20 +36,24 @@ def list_tasks(
     summary='Создать задание по дефекту',
 )
 def create_task(data: RepairTaskCreate, db: Session = Depends(get_db)) -> RepairTask:
-    if defect_crud.get_defect(db, data.defect_id) is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f'Дефект с id={data.defect_id} не найден',
-        )
+    try:
+        return task_crud.create_task(db, data)
+    except IntegrityError:
+        db.rollback()
+        existing = task_crud.get_task_by_defect(db, data.defect_id)
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f'По дефекту {data.defect_id} уже создано задание (id={existing.id})',
+            ) from None
 
-    existing = task_crud.get_task_by_defect(db, data.defect_id)
-    if existing is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f'По дефекту {data.defect_id} уже создано задание (id={existing.id})',
-        )
+        if defect_crud.get_defect(db, data.defect_id) is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f'Дефект с id={data.defect_id} не найден',
+            ) from None
 
-    return task_crud.create_task(db, data)
+        raise
 
 
 @router.get('/{task_id}', response_model=RepairTaskRead, summary='Задание по идентификатору')

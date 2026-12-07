@@ -2,22 +2,25 @@ import { useState } from 'react';
 import { Button, Group, Select, Stack, Table, Text, Title } from '@mantine/core';
 import { defectSeverityMeta, defectTypeMeta } from '../entities/defect/index.ts';
 import type { DefectRead, DefectSeverity, DefectType } from '../entities/defect/index.ts';
+import type { RepairTaskRead } from '../entities/repair-task/index.ts';
 import { useSession } from '../entities/session/index.ts';
 import { DefectEditor } from '../features/manage-defect/index.ts';
 import type { DefectAction } from '../features/manage-defect/index.ts';
+import { RepairTaskEditor } from '../features/manage-repair-task/index.ts';
 import { useApiList } from '../shared/api/index.ts';
 import { DataState, MetaBadge } from '../shared/ui/index.ts';
 import { ListPager } from '../shared/ui/ListPager.tsx';
 
 type TypeFilter = DefectType | 'all';
 type SeverityFilter = DefectSeverity | 'all';
+type EditorAction = DefectAction | { kind: 'assign'; defect: DefectRead };
 
 function DefectsPage() {
   const { session } = useSession();
   const [page, setPage] = useState(0);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('all');
-  const [action, setAction] = useState<DefectAction | null>(null);
+  const [action, setAction] = useState<EditorAction | null>(null);
   const [message, setMessage] = useState('');
   const canManage = session?.user.role === 'dispatcher';
   const filtersActive = typeFilter !== 'all' || severityFilter !== 'all';
@@ -30,13 +33,13 @@ function DefectsPage() {
     session?.api, '/api/defects', page, filters.toString(),
   );
 
-  function openEditor(nextAction: DefectAction) {
+  function openEditor(nextAction: EditorAction) {
     setMessage('');
     setAction(nextAction);
   }
 
   function handleSaved(defect: DefectRead | null) {
-    if (!action) return;
+    if (!action || action.kind === 'assign') return;
 
     if (action.kind === 'create') {
       setTypeFilter('all');
@@ -51,6 +54,13 @@ function DefectsPage() {
       setMessage(defect ? 'Изменения сохранены.' : 'Дефект удалён.');
     }
 
+    setAction(null);
+    retry();
+  }
+
+  function handleTaskCreated(task: RepairTaskRead | null) {
+    if (!task) return;
+    setMessage(`Назначен исполнитель «${task.crew}».`);
     setAction(null);
     retry();
   }
@@ -145,7 +155,19 @@ function DefectsPage() {
                   <Table.Td>{defect.wear_percent}%</Table.Td>
                   <Table.Td>{defect.length_m} м</Table.Td>
                   <Table.Td>
-                    {defect.task_crew ?? <Text size="sm" c="dimmed">Не назначено</Text>}
+                    {defect.task_crew ?? (
+                      canManage && defect.task_id === null ? (
+                        <Button
+                          size="xs"
+                          variant="light"
+                          onClick={() => openEditor({ kind: 'assign', defect })}
+                        >
+                          Назначить
+                        </Button>
+                      ) : (
+                        <Text size="sm" c="dimmed">Не назначено</Text>
+                      )
+                    )}
                   </Table.Td>
                   {canManage && (
                     <Table.Td>
@@ -180,12 +202,22 @@ function DefectsPage() {
       )}
 
       {session && canManage && action && (
-        <DefectEditor
-          api={session.api}
-          action={action}
-          onClose={() => setAction(null)}
-          onSaved={handleSaved}
-        />
+        action.kind === 'assign' ? (
+          <RepairTaskEditor
+            api={session.api}
+            action={{ kind: 'create', defect: action.defect }}
+            onClose={() => setAction(null)}
+            onSaved={handleTaskCreated}
+            onStale={retry}
+          />
+        ) : (
+          <DefectEditor
+            api={session.api}
+            action={action}
+            onClose={() => setAction(null)}
+            onSaved={handleSaved}
+          />
+        )
       )}
     </Stack>
   );
