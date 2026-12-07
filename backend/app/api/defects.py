@@ -21,12 +21,19 @@ def list_defects(
     upload_id: int | None = Query(default=None, ge=1, description='Только по этому снимку'),
     type: DefectType | None = Query(default=None, description='Фильтр по типу'),
     severity: DefectSeverity | None = Query(default=None, description='Фильтр по серьёзности'),
+    newest_first: bool = Query(default=False, description='Сначала новые дефекты'),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
 ) -> list[Defect]:
     return defect_crud.list_defects(
-        db, upload_id=upload_id, type=type, severity=severity, skip=skip, limit=limit
+        db,
+        upload_id=upload_id,
+        type=type,
+        severity=severity,
+        newest_first=newest_first,
+        skip=skip,
+        limit=limit,
     )
 
 

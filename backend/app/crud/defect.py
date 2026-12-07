@@ -21,10 +21,12 @@ def list_defects(
     upload_id: int | None = None,
     type: DefectType | None = None,
     severity: DefectSeverity | None = None,
+    newest_first: bool = False,
     skip: int = 0,
     limit: int = 50,
 ) -> list[Defect]:
-    stmt = select(Defect).options(*_WITH_RELATIONS).order_by(Defect.id)
+    ordering = Defect.id.desc() if newest_first else Defect.id.asc()
+    stmt = select(Defect).options(*_WITH_RELATIONS).order_by(ordering)
 
     if upload_id is not None:
         stmt = stmt.where(Defect.upload_id == upload_id)
